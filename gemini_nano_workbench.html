@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Gemini Nano Workbench: Chrome AI Challenge</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom font import for a modern look */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            /* Subtly beautiful background gradient */
+            background: radial-gradient(circle at top right, #e0f2fe 0%, #f7f9fb 60%, #e0e7ff 100%); 
+            min-height: 100vh;
+        }
+        
+        .ai-card {
+            /* Stronger, more lifted shadow */
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.1); 
+            border: 1px solid #e0e7ff; /* Light, soft border */
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+        .ai-card:hover {
+            transform: translateY(-3px); /* More noticeable lift */
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.15);
+        }
+        .loading-dot {
+            animation: dot-flashing 1s infinite alternate;
+            background-color: currentColor;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+            margin: 0 2px;
+            opacity: 0;
+        }
+        .loading-dot:nth-child(1) { animation-delay: 0s; }
+        .loading-dot:nth-child(2) { animation-delay: 0.2s; }
+        .loading-dot:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes dot-flashing {
+            0% { opacity: 0; }
+            50% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+        /* Custom scrollbar for output area */
+        #outputText {
+            max-height: 400px;
+            overflow-y: auto;
+            scrollbar-color: #818cf8 #e0e7ff;
+            scrollbar-width: thin;
+            white-space: pre-wrap; /* Ensure text wraps correctly */
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8 min-h-screen flex items-start justify-center">
+
+    <div class="w-full max-w-5xl">
+        <!-- Header -->
+        <header class="text-center mb-10">
+            <h1 class="text-5xl font-extrabold text-gray-800 tracking-tight">
+                The Gemini Nano Workbench
+            </h1>
+            <p class="text-xl text-indigo-600 mt-2 font-medium">
+                Unified testing ground for all Chrome Built-in AI APIs
+            </p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+
+            <!-- Control Panel (1/3 width on desktop) -->
+            <div class="lg:col-span-1 ai-card bg-white p-6 rounded-2xl h-fit sticky top-8">
+                <h2 class="text-2xl font-bold mb-5 text-indigo-700 border-b pb-3 border-indigo-100">API Controls</h2>
+
+                <!-- 1. AI Mode Selector -->
+                <div class="mb-5">
+                    <label for="aiMode" class="block text-sm font-semibold text-gray-700 mb-2">Select AI Mode (API)</label>
+                    <select id="aiMode" onchange="updateDynamicControls()" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 transition duration-150 ease-in-out bg-white font-medium shadow-inner">
+                        <option value="rewrite">🖊️ Rewriter API (ToneShift)</option>
+                        <option value="proofread">🔤 Proofreader API (Grammar)</option>
+                        <option value="summarize">📄 Summarizer API (Condense)</option>
+                        <option value="translate">🌐 Translator API (Language)</option>
+                        <option value="writer">✏️ Writer API (New Content)</option>
+                        <option value="prompt">💭 Prompt API (General Instruction)</option>
+                    </select>
+                </div>
+
+                <!-- 2. Dynamic Controls Container -->
+                <div id="dynamicControls" class="mb-6 space-y-4">
+                    <!-- Default: Rewriter Controls -->
+                    <div>
+                        <label for="tone" class="block text-sm font-semibold text-gray-700 mb-2">Desired Tone</label>
+                        <select id="tone" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 transition duration-150 ease-in-out bg-white shadow-inner">
+                            <option value="professional" selected>Professional</option>
+                            <option value="casual">Casual</option>
+                            <option value="persuasive">Persuasive</option>
+                            <option value="empathetic">Empathetic</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="length" class="block text-sm font-semibold text-gray-700 mb-2">Output Length</label>
+                        <select id="length" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 transition duration-150 ease-in-out bg-white shadow-inner">
+                            <option value="medium" selected>Medium (Standard)</option>
+                            <option value="short">Short (TL;DR)</option>
+                            <option value="long">Long (Detailed)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 3. Action Button -->
+                <button id="executeButton" onclick="handleAIAction()" class="w-full flex items-center justify-center bg-indigo-600 text-white font-extrabold py-3 px-4 rounded-xl hover:bg-indigo-700 transition duration-300 ease-in-out disabled:bg-indigo-400 shadow-lg shadow-indigo-200 hover:shadow-xl">
+                    <span id="buttonText">Execute AI Action (Rewriter)</span>
+                    <div id="loadingIndicator" class="hidden ml-2">
+                        <span class="loading-dot"></span>
+                        <span class="loading-dot"></span>
+                        <span class="loading-dot"></span>
+                    </div>
+                </button>
+                <p id="apiStatus" class="text-xs text-center mt-3 text-green-700 font-bold">
+                    Status: All APIs Mocked (Simulating On-Device Processing)
+                </p>
+            </div>
+
+            <!-- Input/Output Areas (2/3 width on desktop) -->
+            <div class="lg:col-span-2 space-y-6">
+
+                <!-- Input Area -->
+                <div class="ai-card bg-white p-6 rounded-2xl">
+                    <label for="inputText" id="inputLabel" class="block text-2xl font-bold text-gray-800 mb-3">Input Text (Text to Rewrite)</label>
+                    <textarea id="inputText" rows="8" placeholder="Paste your text or enter your writing prompt here..." class="w-full p-4 border-2 border-gray-200 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 resize-none transition duration-150 ease-in-out shadow-inner text-gray-700">I have an important meeting at 2:00pm. Im hoping we can discus the sales figurs from last quarter, which was not good. Need to prepare a short summary of that report.</textarea>
+                </div>
+
+                <!-- Output Area -->
+                <div class="ai-card bg-white p-6 rounded-2xl">
+                    <div class="flex justify-between items-center mb-3">
+                        <h2 class="text-2xl font-bold text-gray-800">AI Output</h2>
+                        <button id="copyButton" onclick="copyResult()" class="text-sm bg-indigo-50 text-indigo-700 hover:bg-indigo-100 py-2 px-4 rounded-lg flex items-center font-semibold transition duration-150 ease-in-out disabled:opacity-50 border border-indigo-200">
+                            <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2v-2m-4-4l-4-4m0 0l-4 4m4-4V3"></path></svg>
+                            Copy
+                        </button>
+                    </div>
+                    <textarea id="outputText" rows="8" readonly placeholder="The AI-generated output will appear here..." class="w-full p-4 border-2 border-indigo-400 bg-indigo-50 rounded-lg resize-none shadow-md text-gray-800"></textarea>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer/Info -->
+        <footer class="mt-12 text-center text-sm text-gray-500">
+            <p class="font-bold text-gray-600">Built for the Chrome Built-in AI Challenge 2025.</p>
+            <p class="mt-1">Showcasing: **Rewriter, Proofreader, Summarizer, Translator, Writer, and Prompt APIs** (All processes are private and on-device via Gemini Nano).</p>
+        </footer>
+    </div>
+
+    <script>
+        // --- MOCK CHROME BUILT-IN AI API IMPLEMENTATION (Six APIs) ---
+
+        // In a real Chrome environment, 'ai' would be a global object provided by the browser.
+        const mockAi = {
+            // --- REWRITER API Mock ---
+            rewriter: {
+                create: async () => ({
+                    rewrite: async (text, options) => {
+                        await new Promise(r => setTimeout(r, 1500));
+                        const { tone, length } = options;
+                        let output = `[REWRITER: TONE=${tone.toUpperCase()} | LENGTH=${length.toUpperCase()}]\n`;
+                        
+                        if (tone === 'professional') {
+                            output += `I am writing to confirm our important meeting at 2:00 PM. I propose we discuss the sales figures from the last quarter, as the performance requires immediate attention. A concise summary of that report is being prepared for review.`;
+                        } else if (tone === 'casual') {
+                            output += `Just a quick reminder about our 2 PM meeting. Let's chat about those sales figures from last quarter—they weren't great! I'll have a short summary ready for everyone.`;
+                        } else if (tone === 'persuasive') {
+                            output += `The 2:00 PM meeting is critical. We must immediately address the underperforming sales figures from last quarter. Be prepared to act on the summary I've put together. Immediate strategic changes are necessary.`;
+                        } else { // empathetic
+                            output += `I understand the last quarter's sales figures were challenging, but let's discuss them constructively at 2:00 PM. I have prepared a summary to guide our conversation toward actionable improvements.`;
+                        }
+
+                        if (length === 'short') {
+                            output = `[REWRITER: TL;DR] 2 PM meeting is set. We need to discuss the poor sales figures ASAP. I will have a short report summary ready.`;
+                        } else if (length === 'long') {
+                            output += `\n\n(Generated with extended detail focusing on the required strategic shift and potential mitigation plans, highlighting the need for a comprehensive review of Q4 results.)`;
+                        }
+
+                        return output;
+                    }
+                })
+            },
+
+            // --- PROOFREADER API Mock ---
+            proofreader: {
+                create: async () => ({
+                    proofread: async (text) => {
+                        await new Promise(r => setTimeout(r, 1000));
+                        const corrections = {
+                            "Im hoping": "I'm hoping",
+                            "discus": "discuss",
+                            "figurs": "figures",
+                            "which was not good.": "which were disappointing.",
+                        };
+                        let output = text;
+                        let corrected = 0;
+                        for (const [error, correction] of Object.entries(corrections)) {
+                            // Replace error with corrected text, indicated by brackets since we can't use HTML in textarea.
+                            output = output.replace(error, `[${correction}]`);
+                            corrected++;
+                        }
+                        
+                        if (corrected > 0) {
+                            return `[PROOFREADER: ${corrected} CORRECTIONS APPLIED]\nOriginal text corrected to:\n${output}\n\nNote: The Proofreader API applies corrections directly, indicated here with [square brackets] for demonstration.`;
+                        } else {
+                            return `[PROOFREADER: NO ERRORS FOUND] The text is grammatically correct and polished.`;
+                        }
+                    }
+                })
+            },
+
+            // --- SUMMARIZER API Mock ---
+            summarizer: {
+                create: async () => ({
+                    summarize: async (text, options) => {
+                        await new Promise(r => setTimeout(r, 1200));
+                        const type = options?.type || 'key-points';
+                        let output = `[SUMMARIZER: TYPE=${type.toUpperCase()}]\n`;
+
+                        if (type === 'tldr') {
+                            output += "TL;DR: The last quarter's sales figures were disappointing, and a 2 PM meeting is scheduled to discuss them. A short report summary is being prepared.";
+                        } else { // key-points
+                            output += "1. Critical meeting at 2:00 PM.\n2. Primary topic: Reviewing disappointing sales figures from the last quarter.\n3. Action item: Prepare and present a concise summary of the quarterly report.";
+                        }
+                        return output;
+                    }
+                })
+            },
+
+            // --- TRANSLATOR API Mock ---
+            translator: {
+                create: async () => ({
+                    translate: async (text, options) => {
+                        await new Promise(r => setTimeout(r, 1700));
+                        const targetLang = options?.targetLanguage || 'es';
+                        let translation = "";
+                        
+                        if (targetLang === 'es') {
+                             translation = "Tengo una reunión importante a las 2:00 p.m. Espero que podamos discutir las cifras de ventas del último trimestre, que no fueron buenas. Necesito preparar un resumen corto de ese informe.";
+                        } else if (targetLang === 'fr') {
+                            translation = "J'ai une réunion importante à 14h00. J'espère que nous pourrons discuter des chiffres de vente du dernier trimestre, qui n'étaient pas bons. Je dois préparer un court résumé de ce rapport.";
+                        } else {
+                            translation = "Translation not mocked for this language.";
+                        }
+                        
+                        return `[TRANSLATOR: TO ${targetLang.toUpperCase()}]\n${translation}`;
+                    }
+                })
+            },
+            
+            // --- WRITER API Mock ---
+            writer: {
+                create: async () => ({
+                    write: async (prompt, options) => {
+                        await new Promise(r => setTimeout(r, 2000));
+                        const style = options?.style || 'formal';
+                        
+                        return `[WRITER: STYLE=${style.toUpperCase()} | NEW CONTENT]\n\nDrafting a formal apology email to users after a major service outage:
+
+Subject: Sincere Apologies Regarding Today's Service Interruption
+
+Dear Valued User,
+
+We deeply regret the significant service interruption experienced earlier today. We understand the frustration and inconvenience this has caused. Our engineering team has resolved the issue, and we are working diligently to prevent future occurrences. We appreciate your patience and continued trust.`;
+                    }
+                })
+            },
+
+            // --- PROMPT API Mock ---
+            prompt: {
+                create: async () => ({
+                    prompt: async (instruction) => {
+                        await new Promise(r => setTimeout(r, 1800));
+                        
+                        if (instruction.toLowerCase().includes('last quarter')) {
+                            return `[PROMPT API: GENERAL INSTRUCTION]\n\nBased on your input, the key action is prioritizing the review of **Q4 sales data**. You should focus on identifying the three main factors that contributed to the underperformance. This will make your 2 PM discussion highly productive.`;
+                        }
+                        
+                        return `[PROMPT API: GENERAL INSTRUCTION]\n\nQuery received: "${instruction}".\n\nResponse: I can help with general knowledge and instruction fulfillment. For complex writing tasks like tone-shifting or summarizing, please use the specific built-in APIs for best results.`;
+                    }
+                })
+            }
+        };
+
+        // Use the mock object for demonstration
+        const ai = mockAi; 
+
+        // --- APPLICATION LOGIC ---
+
+        const modeMap = {
+            'rewrite': { button: 'Execute AI Action (Rewriter)', label: 'Input Text (Text to Rewrite)' },
+            'proofread': { button: 'Start Proofreading (Proofreader)', label: 'Input Text (Text to Proofread)' },
+            'summarize': { button: 'Generate Summary (Summarizer)', label: 'Input Text (Text to Summarize)' },
+            'translate': { button: 'Translate Text (Translator)', label: 'Input Text (Text to Translate)' },
+            'writer': { button: 'Generate Content (Writer)', label: 'Writing Prompt (e.g., "Draft an email...")' },
+            'prompt': { button: 'Run General Prompt (Prompt API)', label: 'Instruction/Question (e.g., "Explain the report...")' }
+        };
+        
+        const inputTextarea = document.getElementById('inputText');
+        const outputTextarea = document.getElementById('outputText');
+        const executeButton = document.getElementById('executeButton');
+        const buttonText = document.getElementById('buttonText');
+        const loadingIndicator = document.getElementById('loadingIndicator');
+        const copyButton = document.getElementById('copyButton');
+        const aiModeSelect = document.getElementById('aiMode');
+        const dynamicControls = document.getElementById('dynamicControls');
+        const inputLabel = document.getElementById('inputLabel');
+
+        /**
+         * Updates the UI controls based on the selected API mode.
+         */
+        function updateDynamicControls() {
+            const mode = aiModeSelect.value;
+            executeButton.disabled = false;
+            buttonText.textContent = modeMap[mode].button;
+            inputLabel.textContent = modeMap[mode].label;
+            dynamicControls.innerHTML = ''; // Clear existing controls
+
+            let html = '';
+
+            if (mode === 'rewrite') {
+                html = `
+                    <div>
+                        <label for="tone" class="block text-sm font-semibold text-gray-700 mb-2">Desired Tone</label>
+                        <select id="tone" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 transition duration-150 ease-in-out bg-white shadow-inner">
+                            <option value="professional" selected>Professional</option>
+                            <option value="casual">Casual</option>
+                            <option value="persuasive">Persuasive</option>
+                            <option value="empathetic">Empathetic</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="length" class="block text-sm font-semibold text-gray-700 mb-2">Output Length</label>
+                        <select id="length" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 transition duration-150 ease-in-out bg-white shadow-inner">
+                            <option value="medium" selected>Medium (Standard)</option>
+                            <option value="short">Short (TL;DR)</option>
+                            <option value="long">Long (Detailed)</option>
+                        </select>
+                    </div>
+                `;
+            } else if (mode === 'summarize') {
+                html = `
+                    <div>
+                        <label for="summaryType" class="block text-sm font-semibold text-gray-700 mb-2">Summary Type</label>
+                        <select id="summaryType" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 transition duration-150 ease-in-out bg-white shadow-inner">
+                            <option value="key-points" selected>Key Points (Bulleted)</option>
+                            <option value="tldr">TL;DR (Single Sentence)</option>
+                        </select>
+                    </div>
+                `;
+            } else if (mode === 'translate') {
+                html = `
+                    <div>
+                        <label for="targetLanguage" class="block text-sm font-semibold text-gray-700 mb-2">Target Language</label>
+                        <select id="targetLanguage" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 transition duration-150 ease-in-out bg-white shadow-inner">
+                            <option value="es" selected>Spanish</option>
+                            <option value="fr">French</option>
+                            <option value="ja">Japanese</option>
+                        </select>
+                    </div>
+                `;
+            } else if (mode === 'writer') {
+                 html = `
+                    <div>
+                        <label for="writeStyle" class="block text-sm font-semibold text-gray-700 mb-2">Writing Style</label>
+                        <select id="writeStyle" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 transition duration-150 ease-in-out bg-white shadow-inner">
+                            <option value="formal" selected>Formal / Report</option>
+                            <option value="creative">Creative / Story</option>
+                            <option value="marketing">Marketing / Social Post</option>
+                        </select>
+                    </div>
+                `;
+            }
+            // Proofread and Prompt API need no special parameters
+
+            dynamicControls.innerHTML = html;
+        }
+
+        /**
+         * The central dispatcher for all 6 AI API actions.
+         */
+        async function handleAIAction() {
+            const mode = aiModeSelect.value;
+            const originalText = inputTextarea.value.trim();
+
+            if (!originalText && mode !== 'writer') { // Writer only needs a prompt, not existing text
+                alertUser("Please enter some text or a prompt to proceed.");
+                return;
+            }
+
+            // --- UI Loading State ---
+            executeButton.disabled = true;
+            copyButton.disabled = true;
+            outputTextarea.value = '';
+            buttonText.classList.add('hidden');
+            loadingIndicator.classList.remove('hidden');
+
+            try {
+                let rewrittenText = '';
+                
+                // --- API Call Logic based on Mode ---
+                if (mode === 'rewrite') {
+                    const rewriter = await ai.rewriter.create();
+                    rewrittenText = await rewriter.rewrite(originalText, {
+                        tone: document.getElementById('tone').value,
+                        length: document.getElementById('length').value
+                    });
+                } else if (mode === 'proofread') {
+                    const proofreader = await ai.proofreader.create();
+                    rewrittenText = await proofreader.proofread(originalText);
+                } else if (mode === 'summarize') {
+                    const summarizer = await ai.summarizer.create();
+                    rewrittenText = await summarizer.summarize(originalText, {
+                        type: document.getElementById('summaryType').value
+                    });
+                } else if (mode === 'translate') {
+                    const translator = await ai.translator.create();
+                    rewrittenText = await translator.translate(originalText, {
+                        targetLanguage: document.getElementById('targetLanguage').value
+                    });
+                } else if (mode === 'writer') {
+                    const writer = await ai.writer.create();
+                    rewrittenText = await writer.write(originalText, {
+                        style: document.getElementById('writeStyle').value
+                    });
+                } else if (mode === 'prompt') {
+                    const prompter = await ai.prompt.create();
+                    rewrittenText = await prompter.prompt(originalText);
+                }
+
+                // 4. Update output 
+                outputTextarea.value = rewrittenText;
+                
+            } catch (error) {
+                console.error("AI Action Error:", error);
+                // Display the detailed error message
+                outputTextarea.value = `[FATAL ERROR] Mock API failed: ${error.message || "An unknown error occurred. (Likely caused by a simulation error in the mock code.)"}`;
+            } finally {
+                // 5. Reset UI state
+                executeButton.disabled = false;
+                copyButton.disabled = outputTextarea.value.startsWith('[FATAL ERROR]') || outputTextarea.value.length === 0;
+                buttonText.classList.remove('hidden');
+                loadingIndicator.classList.add('hidden');
+            }
+        }
+
+        /**
+         * Simulates a custom, non-native alert box/toast notification.
+         */
+        function alertUser(message) {
+            const statusElement = document.createElement('div');
+            statusElement.className = 'fixed top-4 right-4 bg-red-600 text-white p-4 rounded-xl shadow-2xl z-50 text-base font-semibold';
+            statusElement.textContent = message;
+            document.body.appendChild(statusElement);
+
+            setTimeout(() => {
+                statusElement.remove();
+            }, 3000);
+        }
+
+        /**
+         * Copies the rewritten text to the clipboard.
+         */
+        function copyResult() {
+            const textToCopy = outputTextarea.value;
+            if (textToCopy) {
+                // Use execCommand for broader compatibility in iFrame environments
+                const tempInput = document.createElement('textarea');
+                tempInput.value = textToCopy;
+                document.body.appendChild(tempInput);
+                tempInput.select();
+                document.execCommand('copy');
+                document.body.removeChild(tempInput);
+                
+                // Provide visual feedback
+                copyButton.textContent = "Copied!";
+                setTimeout(() => {
+                    copyButton.textContent = "Copy";
+                }, 2000);
+            }
+        }
+
+        // Initialize dynamic controls on load
+        window.onload = updateDynamicControls;
+    </script>
+</body>
+</html>
